@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pseudocode Ordering Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Kanit', sans-serif; }
+    .drag-item { cursor: grab; transition: transform 0.15s, box-shadow 0.15s; }
+    .drag-item:active { cursor: grabbing; }
+    .drag-item.dragging { opacity: 0.5; transform: scale(0.95); }
+    .drag-over { border-color: #8b5cf6 !important; background: linear-gradient(to right, #ede9fe, #f3e8ff) !important; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1); }
+    .correct-answer { animation: correctPulse 0.5s ease; }
+    .wrong-answer { animation: wrongShake 0.4s ease; }
+    @keyframes correctPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.02)} }
+    @keyframes wrongShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    .stagger-1 { animation-delay: 0.1s; opacity: 0; }
+    .stagger-2 { animation-delay: 0.2s; opacity: 0; }
+    .stagger-3 { animation-delay: 0.3s; opacity: 0; }
+    .stagger-4 { animation-delay: 0.4s; opacity: 0; }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+</head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background: linear-gradient(135deg, #fecaca 0%, #fca5a5 25%, #fed7aa 50%, #fef08a 75%, #dbeafe 100%);">
+   <!-- Login Screen -->
+   <div id="screen-login" class="min-h-full flex items-center justify-center p-4">
+    <div class="bg-white/90 backdrop-blur-sm rounded-3xl p-8 w-full max-w-md shadow-xl border border-white/60 fade-in">
+     <div class="text-center mb-6">
+      <div class="text-6xl mb-3">
+       🧩
+      </div>
+      <h1 id="title-el" class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">เกมเรียงลำดับรหัสลำลอง</h1>
+      <p id="welcome-el" class="text-gray-600 mt-2 font-medium">วิทยาการคำนวณ ม.1 - ลากวางคำสั่งให้ถูกลำดับ!</p>
+     </div>
+     <form id="login-form" class="space-y-4">
+      <div>
+       <label for="inp-name" class="block text-sm font-semibold text-gray-700 mb-2">ชื่อ-นามสกุล</label> <input id="inp-name" type="text" required class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50 border-2 border-purple-300 text-gray-800 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-300" placeholder="กรอกชื่อ-นามสกุล">
+      </div>
+      <div class="flex gap-3">
+       <div class="flex-1">
+        <label for="inp-class" class="block text-sm font-semibold text-gray-700 mb-2">ชั้น/ห้อง</label> <input id="inp-class" type="text" required class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50 border-2 border-purple-300 text-gray-800 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-300" placeholder="เช่น ม.1/2">
+       </div>
+       <div class="w-24">
+        <label for="inp-number" class="block text-sm font-semibold text-gray-700 mb-2">เลขที่</label> <input id="inp-number" type="text" required class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-blue-50 to-purple-50 border-2 border-purple-300 text-gray-800 placeholder-gray-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-300" placeholder="เลขที่">
+       </div>
+      </div><button type="submit" class="w-full py-3 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white font-bold rounded-xl transition-all transform hover:scale-105 shadow-lg mt-2"> <span class="flex items-center justify-center gap-2 text-lg">🚀 เริ่มเล่นเกม</span> </button>
+     </form>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="screen-game" class="min-h-full p-4 hidden">
+    <div class="max-w-2xl mx-auto">
+     <div class="flex justify-between items-center mb-4 bg-white/80 rounded-2xl p-4 shadow-md border border-white/60">
+      <div id="game-progress" class="text-base font-bold bg-gradient-to-r from-blue-500 to-purple-500 bg-clip-text text-transparent">
+       ข้อ <span id="q-current">1</span>/<span id="q-total">5</span>
+      </div>
+      <div id="game-score" class="text-lg font-bold bg-gradient-to-r from-orange-500 to-pink-500 bg-clip-text text-transparent">
+       คะแนน: <span id="score-display">0</span>
+      </div>
+     </div>
+     <div class="bg-white/90 rounded-3xl p-6 shadow-xl border border-white/60 mb-4">
+      <h2 id="question-title" class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-3"></h2>
+      <p id="question-desc" class="text-base text-gray-700 mb-4 font-medium"></p>
+      <div id="visual-hint" class="mb-6"></div>
+      <div class="mb-3 text-sm font-semibold text-gray-600">
+       📍 ลากวางคำสั่งจากล่างขึ้นเรียงตามลำดับ:
+      </div>
+      <div id="drop-zone" class="space-y-2 min-h-[200px] bg-gradient-to-b from-blue-50 to-purple-50 border-3 border-dashed border-purple-300 rounded-2xl p-4"></div>
+     </div>
+     <div class="flex gap-3">
+      <button id="btn-check" class="flex-1 py-3 bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white font-bold rounded-xl transition-all transform hover:scale-105 shadow-lg">✅ ตรวจคำตอบ</button> <button id="btn-next" class="flex-1 py-3 bg-gradient-to-r from-orange-400 to-pink-500 hover:from-orange-500 hover:to-pink-600 text-white font-bold rounded-xl transition-all transform hover:scale-105 shadow-lg hidden">➡️ ข้อถัดไป</button>
+     </div>
+     <div id="feedback" class="mt-3 text-center text-base font-semibold hidden"></div>
+    </div>
+   </div><!-- Result Screen -->
+   <div id="screen-result" class="min-h-full flex items-center justify-center p-4 hidden">
+    <div class="bg-white/95 backdrop-blur-sm rounded-3xl p-8 w-full max-w-md shadow-2xl border border-white/60 text-center">
+     <div class="text-6xl mb-4" id="result-emoji">
+      🎉
+     </div>
+     <h2 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-4">สรุปผลการเล่น</h2>
+     <div class="bg-gradient-to-r from-blue-100 to-purple-100 rounded-2xl p-5 mb-5 text-left space-y-3 border border-purple-200">
+      <p class="text-gray-700 font-medium">👤 ชื่อ: <span id="res-name" class="text-gray-900 font-bold"></span></p>
+      <p class="text-gray-700 font-medium">🏫 ชั้น: <span id="res-class" class="text-gray-900 font-bold"></span></p>
+      <p class="text-gray-700 font-medium">🔢 เลขที่: <span id="res-number" class="text-gray-900 font-bold"></span></p>
+     </div>
+     <div class="bg-gradient-to-r from-amber-200 to-pink-200 rounded-2xl p-6 mb-5 border-2 border-amber-300 shadow-lg">
+      <p class="text-5xl font-black text-amber-700" id="res-score"></p>
+      <p class="text-gray-700 text-base font-bold mt-2" id="res-percent"></p>
+     </div>
+     <div id="saving-indicator" class="text-base text-gray-600 font-medium mb-4">
+      💾 กำลังบันทึกผล...
+     </div><button id="btn-replay" class="w-full py-3 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white font-bold rounded-xl transition-all transform hover:scale-105 shadow-lg">🔄 เล่นอีกครั้ง</button>
+    </div>
+   </div>
+  </div>
+  <script>
+// Questions data
+const questions = [
+  {
+    title: "🍜 การต้มมาม่า",
+    desc: "เรียงลำดับขั้นตอนการต้มมาม่าให้ถูกต้อง",
+    correct: ["ต้มน้ำให้เดือด", "ใส่เส้นมาม่าลงในหม้อ", "รอ 3 นาที", "ใส่เครื่องปรุง", "คนให้เข้ากัน", "ตักใส่ชามและเสิร์ฟ"],
+    hint: null
+  },
+  {
+    title: "🧭 ค้นหาเส้นทางให้ถูก",
+    desc: "เรียงลำดับขั้นตอนการหาเส้นทางให้ถูกต้อง",
+    correct: ["ดูแผนที่", "หากำหนดจุดเริ่มต้น", "หาจุดหมายปลายทาง", "เลือกเส้นทางที่สั้นที่สุด", "ตรวจสอบสถานที่สำคัญ", "เริ่มเดินตามเส้นทาง", "ถึงจุดหมายสำเร็จ"],
+    hint: null
+  },
+  {
+    title: "🔐 การเข้าสู่ระบบ",
+    desc: "เรียงลำดับรหัสลำลองของการ Login ให้ถูกต้อง",
+    correct: ["เริ่มต้น (START)", "รับค่า username และ password", "ตรวจสอบ username ตรงกับฐานข้อมูลหรือไม่", "ถ้าตรง → ตรวจสอบ password", "ถ้า password ถูก → แสดง 'เข้าสู่ระบบสำเร็จ'", "ถ้าไม่ถูก → แสดง 'รหัสผ่านผิด'", "จบ (END)"],
+    hint: null
+  },
+  {
+    title: "🔤 เรียงลำดับตัวอักษร",
+    desc: "เรียงลำดับตัวอักษรจาก A-F ให้ถูกต้อง",
+    correct: ["A", "B", "C", "D", "E", "F"],
+    hint: null
+  },
+  {
+    title: "☕ การชงกาแฟ",
+    desc: "เรียงลำดับขั้นตอนวิธีการชงกาแฟให้ถูกต้อง",
+    correct: ["ต้มน้ำร้อน", "ใส่ผงกาแฟลงในแก้ว", "เทน้ำร้อนลงในแก้ว", "คนให้กาแฟละลาย", "เติมน้ำตาลตามชอบ", "คนอีกครั้ง แล้วเสิร์ฟ"],
+    hint: null
+  }
+];
+
+let playerInfo = {};
+let currentQ = 0;
+let score = 0;
+let dragSrcEl = null;
+let currentRecords = [];
+
+
+// Screens
+function showScreen(id) {
+  document.querySelectorAll('[id^="screen-"]').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+// Login
+document.getElementById('login-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  playerInfo = {
+    name: document.getElementById('inp-name').value.trim(),
+    class: document.getElementById('inp-class').value.trim(),
+    number: document.getElementById('inp-number').value.trim()
+  };
+  currentQ = 0;
+  score = 0;
+  document.getElementById('score-display').textContent = '0';
+  document.getElementById('q-total').textContent = questions.length;
+  showScreen('screen-game');
+  loadQuestion();
+});
+
+// Game
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function loadQuestion() {
+  const q = questions[currentQ];
+  document.getElementById('q-current').textContent = currentQ + 1;
+  document.getElementById('question-title').textContent = q.title;
+  document.getElementById('question-desc').textContent = q.desc;
+  document.getElementById('btn-check').classList.remove('hidden');
+  document.getElementById('btn-next').classList.add('hidden');
+  document.getElementById('feedback').classList.add('hidden');
+
+  // Show visual hint
+  const hintArea = document.getElementById('visual-hint');
+  hintArea.innerHTML = '';
+
+  const zone = document.getElementById('drop-zone');
+  zone.innerHTML = '';
+  const shuffled = shuffle(q.correct);
+  shuffled.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'drag-item bg-gradient-to-r from-blue-100 to-purple-100 border-2 border-purple-300 hover:border-purple-500 rounded-xl px-4 py-3 text-gray-800 font-semibold text-base shadow-md fade-in stagger-' + Math.min(i + 1, 4);
+    div.draggable = true;
+    div.dataset.value = item;
+    div.textContent = item;
+    div.addEventListener('dragstart', handleDragStart);
+    div.addEventListener('dragend', handleDragEnd);
+    div.addEventListener('dragover', handleDragOver);
+    div.addEventListener('dragleave', handleDragLeave);
+    div.addEventListener('drop', handleDrop);
+    // Touch support
+    div.addEventListener('touchstart', handleTouchStart, { passive: false });
+    div.addEventListener('touchmove', handleTouchMove, { passive: false });
+    div.addEventListener('touchend', handleTouchEnd);
+    zone.appendChild(div);
+  });
+}
+
+function handleDragStart(e) {
+  dragSrcEl = this;
+  this.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+function handleDragEnd() { this.classList.remove('dragging'); }
+function handleDragOver(e) { e.preventDefault(); this.classList.add('drag-over'); }
+function handleDragLeave() { this.classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  this.classList.remove('drag-over');
+  if (dragSrcEl !== this) {
+    const parent = this.parentNode;
+    const allItems = [...parent.children];
+    const fromIdx = allItems.indexOf(dragSrcEl);
+    const toIdx = allItems.indexOf(this);
+    if (fromIdx < toIdx) { parent.insertBefore(dragSrcEl, this.nextSibling); }
+    else { parent.insertBefore(dragSrcEl, this); }
+  }
+}
+
+// Touch drag support
+let touchItem = null, touchClone = null, touchStartY = 0;
+function handleTouchStart(e) {
+  touchItem = this;
+  touchStartY = e.touches[0].clientY;
+  this.classList.add('dragging');
+}
+function handleTouchMove(e) {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const target = document.elementFromPoint(touch.clientX, touch.clientY);
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  if (target && target.classList.contains('drag-item') && target !== touchItem) {
+    target.classList.add('drag-over');
+  }
+}
+function handleTouchEnd(e) {
+  this.classList.remove('dragging');
+  const touch = e.changedTouches[0];
+  const target = document.elementFromPoint(touch.clientX, touch.clientY);
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  if (target && target.classList.contains('drag-item') && target !== touchItem) {
+    const parent = target.parentNode;
+    const allItems = [...parent.children];
+    const fromIdx = allItems.indexOf(touchItem);
+    const toIdx = allItems.indexOf(target);
+    if (fromIdx < toIdx) { parent.insertBefore(touchItem, target.nextSibling); }
+    else { parent.insertBefore(touchItem, target); }
+  }
+  touchItem = null;
+}
+
+// Check answer
+document.getElementById('btn-check').addEventListener('click', () => {
+  const zone = document.getElementById('drop-zone');
+  const items = [...zone.children].map(el => el.dataset.value);
+  const correct = questions[currentQ].correct;
+  const isCorrect = JSON.stringify(items) === JSON.stringify(correct);
+
+  const feedback = document.getElementById('feedback');
+  feedback.classList.remove('hidden');
+
+  if (isCorrect) {
+    score++;
+    document.getElementById('score-display').textContent = score;
+    feedback.innerHTML = '<span class="text-emerald-600 font-bold text-lg">✅ ถูกต้อง! เก่งมาก!</span>';
+    zone.classList.add('correct-answer');
+    setTimeout(() => zone.classList.remove('correct-answer'), 500);
+  } else {
+    feedback.innerHTML = '<span class="text-red-600 font-bold text-lg">❌ ยังไม่ถูก ลำดับที่ถูกต้องคือ:</span><br><span class="text-gray-700 text-sm font-medium">' + correct.join(' → ') + '</span>';
+    zone.classList.add('wrong-answer');
+    setTimeout(() => zone.classList.remove('wrong-answer'), 400);
+  }
+
+  document.getElementById('btn-check').classList.add('hidden');
+  document.getElementById('btn-next').classList.remove('hidden');
+});
+
+// Next question
+document.getElementById('btn-next').addEventListener('click', () => {
+  currentQ++;
+  if (currentQ < questions.length) {
+    loadQuestion();
+  } else {
+    showResults();
+  }
+});
+
+// Results
+      async function showResults() {
+          showScreen('screen-result');
+          document.getElementById('res-name').textContent = playerInfo.name;
+          document.getElementById('res-class').textContent = playerInfo.class;
+          document.getElementById('res-number').textContent = playerInfo.number;
+          document.getElementById('res-score').textContent = score + ' / ' + questions.length;
+          const pct = Math.round((score / questions.length) * 100);
+          document.getElementById('res-percent').textContent = 'คิดเป็น ' + pct + '%';
+          document.getElementById('result-emoji').textContent = pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪';
+
+          const saving = document.getElementById('saving-indicator');
+          saving.classList.remove('hidden');
+          saving.textContent = '💾 กำลังบันทึกผล...';
+
+          // 🔴 เอา URL ของ Web App จากขั้นตอนที่ 3 มาวางตรงนี้ในเครื่องหมายคำพูด 🔴
+          const GOOGLE_APP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwJZyNsh-ZT0ereP5vcC8HvOTGvSXknwJ9s7-VlU5maUdY3NlyW-1oCj0b8Q66DV_dj/exec';
+
+          const payload = {
+              player_name: playerInfo.name,
+              player_class: playerInfo.class,
+              player_number: playerInfo.number,
+              score: score,
+              total_questions: questions.length,
+              played_at: new Date().toLocaleString('th-TH') // ปรับเวลาให้อ่านง่าย
+          };
+
+          try {
+              const response = await fetch(GOOGLE_APP_SCRIPT_URL, {
+                  method: 'POST',
+                  headers: {
+                      'Content-Type': 'text/plain;charset=utf-8', // ใช้ text/plain เพื่อเลี่ยงปัญหา CORS
+                  },
+                  body: JSON.stringify(payload)
+              });
+
+              saving.textContent = '✅ บันทึกผลเรียบร้อย';
+          } catch (error) {
+              saving.textContent = '⚠️ เกิดข้อผิดพลาดในการบันทึก';
+              console.error("Save error:", error);
+          }
+      }
+// Replay
+document.getElementById('btn-replay').addEventListener('click', () => {
+  showScreen('screen-login');
+});
+
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a0841d7a3ad01dad',t:'MTc4MDg4MjA1Nw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
